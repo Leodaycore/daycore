@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DAYCORE</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#000000"><link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="DAYCORE is a dark, mobile-first daily productivity app. Add today's tasks, set priority, tick them off and watch the day's progress fill. A planner and to-do dashboard in black, charcoal and white.">
+<style>
+:root{color-scheme:dark;--bg:#000;--card:#161618;--line:#2b2b2f;--text:#fff;--mute:#9a9aa0;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.45 system-ui,Roboto,sans-serif}
+main{max-width:520px;margin:auto;padding:22px 18px 110px}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
+h2{font-size:18px;margin:28px 0 10px}
+.mute{color:var(--mute);font-size:14px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 14px}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.primary{background:#fff;color:#000;font-weight:700;border-color:#fff}
+.day{display:flex;align-items:flex-end;justify-content:space-between;margin-top:26px}
+.pct{font-size:76px;font-weight:200;line-height:1}
+.bar{height:6px;background:var(--line);border-radius:6px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;transform-origin:left;transition:transform .25s}
+.quick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:22px}
+form{display:grid;grid-template-columns:1fr auto;gap:8px}
+form input{grid-column:1/-1;min-width:0}
+li{list-style:none;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}
+li span{flex:1;overflow-wrap:anywhere}
+li small{display:block;color:var(--mute)}
+li.done span{color:var(--mute);text-decoration:line-through}
+.tick{width:48px;flex:none;border-radius:50%}
+.done .tick{background:#fff;color:#000}
+.del{border:0;background:none;color:var(--mute)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0d0d0f;border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;min-width:0;border:0;background:none;color:var(--mute);font-size:12px;padding:0}
+nav [aria-current]{background:var(--card);color:#fff;font-weight:700}
+:root{--pad:0}
+.row{display:flex;gap:8px;margin:12px 0}.row>*{flex:1;min-width:0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal button{padding:0;min-height:44px;border-radius:8px}.cal .on{background:#fff;color:#000}.cal .has{border-color:#fff;font-weight:800}
+.week{display:flex;gap:4px;margin-top:6px}.week i{width:18px;height:8px;border-radius:3px;background:var(--line)}.week i.y{background:#fff}
+.chart{display:flex;gap:8px;align-items:flex-end;height:140px;text-align:center;font-size:12px;color:var(--mute)}
+.chart div{flex:1}.chart i{display:block;background:#fff;border-radius:4px 4px 0 0;min-height:2px}
+textarea{width:100%;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+input[type=date],input[type=time]{width:100%}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<p class="mute" id="net" role="status" hidden>You’re offline. DAYCORE still works and saves on this device.</p>
+<p class="mute" id="oops" role="alert" hidden>Something went wrong. Close and reopen DAYCORE. If it keeps happening, create a backup in About.</p>
+<section id="home">
+  <p class="mute" id="date"></p>
+  <h1 id="hello"></h1>
+  <p class="mute">Your day. Your control.</p>
+  <div class="day"><div class="pct" id="pct"></div><p class="mute" id="count"></p></div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="quick">
+    <button class="primary" id="qAdd">Add task</button>
+    <button id="qName">Change name</button>
+    <button data-go="tasks">Tasks</button><button data-go="habits">Habits</button>
+    <button data-go="planner">Planner</button><button data-go="stats">Statistics</button><button data-go="about">About and backup</button>
+  </div>
+  <form id="nameForm" hidden style="margin-top:8px"><input id="nameIn" maxlength="30" placeholder="Your name" aria-label="Your name"><button>Save name</button></form>
+  <h2>Upcoming events</h2><ul id="homeEvents"></ul>
+  <h2>Today’s tasks</h2>
+  <form id="addForm">
+    <input id="title" maxlength="100" required placeholder="What needs doing?" aria-label="Task">
+    <select id="pri" aria-label="Priority"><option>Normal</option><option>High</option><option>Low</option></select>
+    <button class="primary">Add</button>
+  </form>
+  <ul id="list"></ul>
+  <p class="mute" id="empty" style="padding-top:14px">Nothing planned yet. Add your first task above.</p>
+  <p class="mute" id="warn" hidden>This browser isn’t saving data, so changes will be lost when you close the app.</p>
+</section>
+<section id="tasks" hidden><h1>Tasks</h1>
+<form id="tForm" style="margin-top:14px"><input id="tTitle" maxlength="100" required placeholder="Task" aria-label="Task">
+<input id="tCat" maxlength="30" placeholder="Category, e.g. Work" aria-label="Category">
+<input id="tDue" type="date" aria-label="Due date">
+<select id="tPri" aria-label="Priority"><option>Normal</option><option>High</option><option>Low</option></select><button class="primary" id="tSave">Add task</button></form>
+<button id="tCancel" hidden style="margin-top:8px">Cancel edit</button>
+<div class="row"><select id="fStat" aria-label="Status filter"><option>All</option><option>Pending</option><option>Completed</option></select><select id="fCat" aria-label="Category filter"></select></div>
+<ul id="tList"></ul></section>
+<section id="habits" hidden><h1>Habits</h1><p class="mute" id="hStat"></p>
+<form id="hForm" style="margin-top:14px"><input id="hName" maxlength="60" required placeholder="New habit" aria-label="Habit name"><button class="primary">Add habit</button></form><ul id="hList"></ul></section>
+<section id="planner" hidden><h1>Planner</h1>
+<div class="row"><button id="prev" aria-label="Previous month">‹</button><button id="month" style="flex:3"></button><button id="next" aria-label="Next month">›</button></div>
+<div class="cal" id="cal"></div>
+<form id="eForm" style="margin-top:14px"><input id="eTitle" maxlength="100" required placeholder="Activity" aria-label="Activity"><input id="eDate" type="date" required aria-label="Date"><input id="eTime" type="time" aria-label="Time"><button class="primary" id="eSave">Schedule</button></form><button id="eCancel" hidden style="margin-top:8px">Cancel edit</button>
+<h2>Upcoming</h2><ul id="eList"></ul></section>
+<section id="stats" hidden><h1>Statistics</h1><p id="sText" class="mute"></p><h2>Tasks completed, last 7 days</h2><div class="chart" id="c1"></div><h2>Habits completed, last 7 days (%)</h2><div class="chart" id="c2"></div></section>
+<section id="notes" hidden><h1>Notes</h1>
+<div class="row"><input id="nFind" placeholder="Search notes" aria-label="Search notes"><button class="primary" id="nNew">New note</button></div>
+<div id="nEdit" hidden><div class="row"><input id="nTitle" maxlength="100" placeholder="Title" aria-label="Title"><input id="nCat" maxlength="30" placeholder="Folder" aria-label="Folder"></div><textarea id="nBody" rows="8" maxlength="20000" placeholder="Write your note" aria-label="Note"></textarea><p class="mute">Saves as you type.</p><button id="nClose">Close note</button></div>
+<ul id="nList"></ul></section>
+<section id="about" hidden><h1>About DAYCORE</h1><p class="mute">Your day. Your control. Version 4.</p>
+<h2>Install</h2><button id="install" hidden>Install DAYCORE</button><p class="mute">Or open your browser menu and choose Install app or Add to Home screen.</p>
+<h2>Backup and restore</h2><textarea id="bak" rows="5" aria-label="Backup text" placeholder="Paste a backup here to restore it"></textarea><div class="row"><button id="bMake">Create backup</button><button id="bLoad">Restore</button></div><p class="mute" id="bMsg">Create a backup, then copy the text somewhere safe. Restoring replaces your current data.</p>
+<h2>Privacy Policy</h2><p class="mute">Your name, tasks, habits, notes and events are stored only on this device, in the app’s browser storage. DAYCORE sends none of it anywhere and has no accounts, ads or analytics. Clearing app or browser data, or uninstalling, can erase it. The host of the app may keep standard server logs.</p>
+<h2>Terms of Use</h2><p class="mute">DAYCORE is provided as is, without warranties. You are responsible for your content and for keeping backups. It does not send reminders, so don’t rely on it for time-critical alerts.</p></section>
+</main>
+<nav id="nav"></nav>
+<script>
+addEventListener('error',()=>{const o=document.getElementById('oops');if(o)o.hidden=false});
+const $=id=>document.getElementById(id);
+const key='daycore.v1';
+let state={},broken=false;
+try{const raw=localStorage.getItem(key);if(raw){try{state=JSON.parse(raw)||{}}catch(e){broken=true;localStorage.setItem(key+'.damaged',raw)}}}catch(e){broken=true}
+const clean=d=>{d=d&&typeof d==='object'?d:{};const o={name:String(d.name||'').slice(0,30)};
+for(const k of ['tasks','habits','events','notes'])o[k]=(Array.isArray(d[k])?d[k]:[]).filter(x=>x&&typeof x==='object');
+o.tasks=o.tasks.filter(t=>typeof t.title==='string').map(t=>({...t,pri:['High','Low'].includes(t.pri)?t.pri:'Normal'}));
+o.habits.forEach(h=>{if(!h.days||typeof h.days!=='object')h.days={}});o.events.forEach(e=>{e.date=String(e.date||'');e.time=String(e.time||'')});
+o.notes.forEach(n=>{for(const k of ['title','cat','body'])n[k]=String(n[k]||'')});return o};
+state=clean(state);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+state.tasks.forEach(t=>{t.id=t.id||uid();if(t.done&&!t.doneAt)t.doneAt=t.date});
+const day=(d=new Date())=>d.toLocaleDateString('en-CA');
+const ago=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
+const week=()=>[6,5,4,3,2,1,0].map(n=>day(ago(n)));
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch(e){$('warn').hidden=false}};
+function el(tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n}
+const btn=(text,cls,fn)=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b};
+const delBtn=(arr,item)=>{const b=btn('Delete','del',()=>{if(b.textContent==='Delete'){b.textContent='Confirm';setTimeout(()=>b.textContent='Delete',3000);return}state[arr]=state[arr].filter(x=>x!==item);if(item.id===editing)reset();if(item.id===evId)resetEv();if(item.id===noteId)noteId=null;save();render()});return b};
+const fill=(id,items,empty)=>$(id).replaceChildren(...(items.length?items:[el('li',empty,'mute')]));
+const rank={High:0,Normal:1,Low:2};
+const sorted=a=>a.sort((x,y)=>x.done-y.done||rank[x.pri]-rank[y.pri]||(x.due||'9').localeCompare(y.due||'9'));
+let evId=null,noteId=null,editing=null,page='home',sel=day(),view=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+function taskRow(t){
+  const li=el('li','',t.done?'done':''),span=el('span',t.title);
+  const tick=btn(t.done?'✓':'','tick',()=>{t.done=!t.done;t.doneAt=t.done?day():'';save();render()});
+  tick.setAttribute('aria-label',(t.done?'Reopen ':'Complete ')+t.title);
+  span.append(el('small',[t.pri+' priority',t.cat,t.due&&((!t.done&&t.due<day()?'Overdue ':'Due ')+t.due)].filter(Boolean).join(', ')));
+  const edit=btn('Edit','del',()=>{editing=t.id;go('tasks');$('tTitle').value=t.title;$('tCat').value=t.cat||'';$('tDue').value=t.due||'';$('tPri').value=t.pri;$('tSave').textContent='Save changes';$('tCancel').hidden=false});
+  li.append(tick,span,edit,delBtn('tasks',t));return li}
+function resetEv(){evId=null;$('eTitle').value='';$('eTime').value='';$('eSave').textContent='Schedule';$('eCancel').hidden=true}
+function best(h){let b=0,c=0,p=0;Object.keys(h.days).sort().forEach(d=>{const t=Date.parse(d);c=t-p===864e5?c+1:1;p=t;b=Math.max(b,c)});return b}
+const month30=h=>{const m=day().slice(0,8);return Object.keys(h.days).filter(d=>d.startsWith(m)&&d<=day()).length};
+function eventRow(e,edit){const li=el('li'),span=el('span',e.title);span.append(el('small',e.date+' '+e.time));li.append(span);
+  if(edit)li.append(btn('Edit','del',()=>{evId=e.id;$('eTitle').value=e.title;$('eDate').value=e.date;$('eTime').value=e.time;$('eSave').textContent='Save event';$('eCancel').hidden=false;$('eTitle').focus()}),delBtn('events',e));return li}
+function notes(){const q=$('nFind').value.toLowerCase(),n=state.notes.find(x=>x.id===noteId);$('nEdit').hidden=!n;
+  fill('nList',state.notes.filter(x=>(x.title+x.cat+x.body).toLowerCase().includes(q)).sort((a,b)=>a.cat.localeCompare(b.cat)||b.at-a.at).map(x=>{const li=el('li'),span=el('span',x.title||'Untitled note');
+    span.append(el('small',(x.cat?x.cat+', ':'')+'edited '+new Date(x.at).toLocaleDateString()));
+    li.append(span,btn('Open','del',()=>{noteId=x.id;$('nTitle').value=x.title;$('nCat').value=x.cat;$('nBody').value=x.body;notes();scrollTo(0,0)}),delBtn('notes',x));return li}),q?'No notes match.':'No notes yet. Tap New note.')}
+function reset(){editing=null;$('tForm').reset();$('tSave').textContent='Add task';$('tCancel').hidden=true}
+function streak(h){let n=h.days[day()]?0:1,c=0;while(h.days[day(ago(n))]){c++;n++}return c}
+const habitPct=d=>state.habits.length?Math.round(state.habits.filter(h=>h.days[d]).length/state.habits.length*100):0;
+function chart(id,vals){const max=Math.max(1,...vals);$(id).replaceChildren(...week().map((d,i)=>{const c=el('div',String(vals[i])),b=el('i');b.style.height=vals[i]/max*90+'px';c.append(b,new Date(d+'T12:00').toLocaleDateString('en',{weekday:'short'}));return c}))}
+function render(){
+  const now=new Date(),h=now.getHours(),today=day();
+  $('date').textContent=now.toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'});
+  $('hello').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(state.name?', '+state.name:'');
+  const list=state.tasks.filter(t=>t.done?t.doneAt===today:!t.due||t.due<=today);
+  const done=list.filter(t=>t.done).length,p=list.length?done/list.length:0;
+  $('pct').textContent=Math.round(p*100)+'%';$('count').textContent=done+' of '+list.length+' done';$('fill').style.transform='scaleX('+p+')';
+  $('empty').hidden=list.length>0;$('list').replaceChildren(...sorted(list).map(taskRow));
+  const cats=[...new Set(state.tasks.map(t=>t.cat).filter(Boolean))],cur=$('fCat').value;
+  $('fCat').replaceChildren(...['All categories',...cats].map(c=>el('option',c)));$('fCat').value=cats.includes(cur)?cur:'All categories';
+  const f=$('fStat').value,c=$('fCat').value;
+  fill('tList',sorted(state.tasks.filter(t=>(f==='All'||t.done===(f==='Completed'))&&(c==='All categories'||t.cat===c))).map(taskRow),'No tasks match.');
+  $('hStat').textContent=state.habits.filter(x=>x.days[today]).length+' of '+state.habits.length+' done today';
+  fill('hList',state.habits.map(x=>{const li=el('li','',x.days[today]?'done':''),span=el('span',x.name),w=el('div','','week');
+    const tick=btn(x.days[today]?'✓':'','tick',()=>{x.days[today]?delete x.days[today]:x.days[today]=true;save();render()});tick.setAttribute('aria-label','Toggle '+x.name);
+    week().forEach(d=>w.append(el('i','',x.days[d]?'y':'')));
+    span.append(el('small','Streak: '+streak(x)+', best: '+best(x)+', this month: '+month30(x)+'/'+new Date().getDate()+', last 7 days: '+week().filter(d=>x.days[d]).length+'/7'),w);li.append(tick,span,delBtn('habits',x));return li}),'Add your first habit above.');
+  $('month').textContent=view.toLocaleDateString('en',{month:'long',year:'numeric'});
+  const cells=['Mo','Tu','We','Th','Fr','Sa','Su'].map(d=>el('small',d,'mute'));
+  for(let i=(view.getDay()+6)%7;i--;)cells.push(el('span'));
+  const last=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
+  for(let n=1;n<=last;n++){const d=day(new Date(view.getFullYear(),view.getMonth(),n,12));
+    cells.push(btn(String(n),(d===sel?'on ':'')+(state.events.some(e=>e.date===d)?'has':''),()=>{sel=d;$('eDate').value=d;render()}))}
+  $('cal').replaceChildren(...cells);
+  const up=state.events.filter(e=>e.date>=today||e.date===sel).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  fill('eList',up.map(e=>eventRow(e,true)),'Nothing scheduled.');
+  fill('homeEvents',state.events.filter(e=>e.date>=today).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).slice(0,3).map(e=>eventRow(e)),'No upcoming events.');
+  notes();
+  const w=week(),counts=w.map(d=>state.tasks.filter(t=>t.done&&t.doneAt===d).length),pcts=w.map(habitPct);
+  const m=today.slice(0,7),doneOn=state.tasks.filter(t=>t.done&&t.doneAt);
+  $('sText').textContent=!state.tasks.length&&!state.habits.length?'No data yet. Add a task or habit to see statistics.':'Today: '+doneOn.filter(t=>t.doneAt===today).length+'. This month: '+doneOn.filter(t=>t.doneAt.startsWith(m)).length+'. Current streaks: '+(state.habits.map(x=>x.name+' '+streak(x)).join(', ')||'none')+'. '+counts.reduce((a,b)=>a+b)+' tasks completed this week, '+state.tasks.filter(t=>!t.done).length+' pending. Habit completion: '+Math.round(pcts.reduce((a,b)=>a+b)/7)+'%.';
+  chart('c1',counts);chart('c2',pcts);
+}
+const pages={home:'Home',tasks:'Tasks',habits:'Habits',notes:'Notes',planner:'Planner',stats:'Stats',about:'About'};
+function go(id){page=id;Object.keys(pages).forEach(k=>$(k).hidden=k!==id);
+  $('nav').replaceChildren(...Object.keys(pages).filter(k=>k!=='about').map(k=>{const b=btn(pages[k],'',()=>go(k));if(k===page)b.setAttribute('aria-current','page');return b}));render();scrollTo(0,0)}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+$('qAdd').onclick=()=>$('title').focus();
+$('qName').onclick=()=>{$('nameForm').hidden=!$('nameForm').hidden;$('nameIn').value=state.name;if(!$('nameForm').hidden)$('nameIn').focus()};
+$('nameForm').onsubmit=e=>{e.preventDefault();state.name=$('nameIn').value.trim();$('nameForm').hidden=true;save();render()};
+const addTask=o=>state.tasks.push({id:uid(),done:false,date:day(),cat:'',due:'',...o});
+$('addForm').onsubmit=e=>{e.preventDefault();const title=$('title').value.trim();if(!title)return;addTask({title,pri:$('pri').value});$('title').value='';save();render()};
+$('tForm').onsubmit=e=>{e.preventDefault();const o={title:$('tTitle').value.trim(),cat:$('tCat').value.trim(),due:$('tDue').value,pri:$('tPri').value};if(!o.title)return;
+  const t=state.tasks.find(x=>x.id===editing);t?Object.assign(t,o):addTask(o);reset();save();render()};
+$('tCancel').onclick=reset;$('fStat').onchange=$('fCat').onchange=render;
+$('hForm').onsubmit=e=>{e.preventDefault();const name=$('hName').value.trim();if(!name)return;state.habits.push({id:uid(),name,days:{}});$('hName').value='';save();render()};
+$('eForm').onsubmit=e=>{e.preventDefault();const o={title:$('eTitle').value.trim(),date:$('eDate').value,time:$('eTime').value};if(!o.title||!o.date)return;
+  const x=state.events.find(v=>v.id===evId);x?Object.assign(x,o):state.events.push({id:uid(),...o});sel=o.date;view=new Date(sel.slice(0,4),sel.slice(5,7)-1,1);resetEv();save();render()};
+$('eCancel').onclick=resetEv;
+$('nNew').onclick=()=>{const n={id:uid(),title:'',cat:'',body:'',at:Date.now()};state.notes.push(n);noteId=n.id;$('nTitle').value=$('nCat').value=$('nBody').value='';$('nFind').value='';save();notes();$('nTitle').focus()};
+for(const [id,k] of [['nTitle','title'],['nCat','cat'],['nBody','body']])$(id).oninput=()=>{const n=state.notes.find(x=>x.id===noteId);if(!n)return;n[k]=$(id).value;n.at=Date.now();save();notes()};
+$('nClose').onclick=()=>{noteId=null;notes()};$('nFind').oninput=notes;
+$('bMake').onclick=()=>{$('bak').value=JSON.stringify(state);$('bak').select();$('bMsg').textContent='Backup created. Copy all the text and keep it safe.'};
+$('bLoad').onclick=()=>{let d;try{d=JSON.parse($('bak').value)}catch(e){}
+  if(!d||!['tasks','habits','events'].every(k=>Array.isArray(d[k]))){$('bMsg').textContent='That isn’t a DAYCORE backup. Paste the full text.';return}
+  if($('bLoad').textContent==='Restore'){$('bLoad').textContent='Confirm restore';return}
+  try{localStorage.setItem(key+'.previous',JSON.stringify(state))}catch(e){}
+  state=clean(d);noteId=null;reset();resetEv();$('bLoad').textContent='Restore';$('bMsg').textContent='Backup restored.';save();render()};
+setInterval(()=>{if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&day()!==seen){seen=day();render()}},60000);let seen=day();
+const move=n=>{view=new Date(view.getFullYear(),view.getMonth()+n,1);render()};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('month').onclick=()=>{const n=new Date();view=new Date(n.getFullYear(),n.getMonth(),1);sel=day();$('eDate').value=sel;render()};
+$('eDate').value=sel;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+go('home');if(broken)$('warn').hidden=false;
+</script>
+<script>
+const show=go,fromHash=()=>{const h=location.hash.slice(1);show(pages[h]?h:'home')};
+go=id=>{if(id!==page)history.pushState(null,'','#'+id);show(id)};
+addEventListener('popstate',fromHash);fromHash();
+const net=()=>$('net').hidden=navigator.onLine;addEventListener('online',net);addEventListener('offline',net);net();
+let prompt_=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!prompt_)return;prompt_.prompt();prompt_=null;$('install').hidden=true};
+addEventListener('appinstalled',()=>$('install').hidden=true);
+addEventListener('storage',e=>{if(e.key===key)location.reload()});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
